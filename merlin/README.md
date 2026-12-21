@@ -2,8 +2,9 @@
 
 A setup for an Asus router on Asuswrt-Merlin (or GNUton's Merlin builds) that survives WAN drops, firewall reloads and
 reboots. Tested on an RT-AX92U (aarch64, kernel 4.1.51) with GNUton `3004.388.11_1-gnuton1` and Entware's `tailscale`
-1.104.4, advertising the LAN as a subnet route. Passed so far: access from outside through the route, `killall
-tailscaled`, `service restart_firewall` and a reboot. The WAN-unplug test is still to be run.
+1.104.4, advertising the LAN as a subnet route. Passed: access from outside through the route, `killall
+tailscaled`, `service restart_firewall`, a reboot, and the WAN cable pulled for 90 s (router stayed responsive;
+`tailscaled` was restarted by the firewall hook 6 s after the link returned).
 
 It replaces this fork's earlier Merlin attempt (`jffs/addons/tailscale`, `tmp/mnt/router_usb/...`), which hung the
 whole router after a WAN disconnect.
