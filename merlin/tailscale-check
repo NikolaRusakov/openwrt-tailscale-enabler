@@ -1,0 +1,57 @@
+#!/bin/sh
+# Once a minute from cron (services-start adds it). See merlin/README.md
+# Logs memory, restores the init script after an opkg upgrade, restarts tailscaled when it is gone,
+# hangs, or (while logged in) lost its iptables chains. The log lives on the stick to spare the router's flash.
+LOG=/opt/var/log/tailscale-check.log
+INIT=/opt/etc/init.d/S06tailscaled
+MINE=/jffs/tailscale/S06tailscaled
+[ -d /opt/var/log ] || exit 0          # stick not mounted
+now() { date '+%F %T'; }
+
+if [ -f "$MINE" ] && ! cmp -s "$MINE" "$INIT"; then
+  cp "$MINE" "$INIT" && chmod +x "$INIT"
+  logger -t tailscale "check: restored $INIT from $MINE"
+  echo "$(now) restored init script" >> $LOG
+fi
+[ -x "$INIT" ] || exit 0
+
+pid=$(pidof tailscaled | cut -d' ' -f1)
+avail=$(awk '/MemAvailable/ {print $2}' /proc/meminfo)
+rss=$([ -n "$pid" ] && awk '/VmRSS/ {print $2}' /proc/$pid/status)
+echo "$(now) avail_kb=$avail tailscaled_rss_kb=${rss:-none}" >> $LOG
+[ "$(wc -l < $LOG)" -gt 5000 ] && tail -n 2000 $LOG > $LOG.tmp && mv $LOG.tmp $LOG
+
+# Merlin's busybox has no `timeout`: run "$2..." and kill it after $1 seconds.
+with_timeout() {
+  t=$1; shift
+  "$@" & p=$!
+  ( sleep "$t"; kill "$p" 2>/dev/null ) & w=$!
+  wait "$p"; rc=$?
+  kill "$w" 2>/dev/null
+  return $rc
+}
+
+# Never restart while someone is logging in or changing settings.
+if ps w | grep -v grep | grep -qE 'tailscale (up|login|set)'; then
+  echo "$(now) skip: tailscale up/login/set running" >> $LOG
+  exit 0
+fi
+
+HANGS=/tmp/tailscale-check.hangs    # consecutive failed status checks
+reason=""
+if [ -z "$pid" ]; then
+  reason="not running"
+elif ! st=$(with_timeout 20 /opt/bin/tailscale status --json 2>/dev/null); then
+  n=$(( $(cat $HANGS 2>/dev/null || echo 0) + 1 )); echo $n > $HANGS
+  echo "$(now) status failed ($n in a row)" >> $LOG
+  [ "$n" -ge 3 ] && reason="status hangs or fails 3 times in a row"
+elif echo "$st" | grep -q '"BackendState": *"Running"' && ! iptables -S ts-forward >/dev/null 2>&1; then
+  reason="ts-forward chain missing"
+fi
+[ -n "$st" ] && rm -f $HANGS
+if [ -n "$reason" ]; then
+  rm -f $HANGS
+  logger -t tailscale "check: $reason, restarting"
+  echo "$(now) restart: $reason" >> $LOG
+  $INIT restart >/dev/null 2>&1
+fi

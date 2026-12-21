@@ -1,5 +1,10 @@
 # Tailscale on OpenWRT
 
+> **Asuswrt-Merlin:** the `jffs/` and `tmp/mnt/router_usb/` files below are the old Merlin attempt; it hung the router
+> after WAN drops. Use [`merlin/`](merlin/README.md) instead: Entware's package on a USB stick, a health check, firewall and
+> mount hooks.
+
+
 1. Extract the contents of root to your filesystem root:
 ```
 tar x -zvC / -f openwrt-tailscale-enabler-<tag>.tgz
@@ -37,5 +42,6 @@ ls /etc/rc.d/S*tailscale*
 
 Note: You need to have atleast 11+16 = ~27 MB of free space in `/tmp` (which is usually in RAM) to be able to use this.
 
+Old Merlin note (do not use; see merlin/README.md):
 add service start to services-start hook
 /jffs/scripts/services-start << /jffs/addons/tailscale/tailscale 
