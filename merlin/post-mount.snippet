@@ -1,0 +1,6 @@
+# tailscale (openwrt-tailscale-enabler/merlin): 512 MB swap file on the entware stick, low swappiness to spare the flash.
+case "$1" in /tmp/mnt/entware|/mnt/entware)
+  if [ -f "$1/myswap.swp" ] && ! grep -q myswap.swp /proc/swaps; then
+    swapon "$1/myswap.swp" && echo 10 > /proc/sys/vm/swappiness && logger -t tailscale "post-mount: swap on $1/myswap.swp"
+  fi ;;
+esac

@@ -1,0 +1,14 @@
+#!/bin/sh
+# Entware init script for tailscaled on Asuswrt-Merlin (merlin/README.md).
+# Kept in /jffs/tailscale/S06tailscaled; tailscale-check copies it back to /opt/etc/init.d after an opkg upgrade.
+ENABLED=yes
+PROCS=tailscaled
+PRECMD="modprobe tun"
+# State on JFFS, so a dead stick does not lose the node.
+ARGS="--state=/jffs/tailscale/tailscaled.state --statedir=/jffs/tailscale --port=41641"
+# Soft memory limit for Go: about half of MemAvailable after boot, at most 128MiB. 64MiB suits a router with ~150 MB free.
+PREARGS="env GOMEMLIMIT=64MiB nohup"
+DESC=$PROCS
+PATH=/opt/sbin:/opt/bin:/opt/usr/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+. /opt/etc/init.d/rc.func

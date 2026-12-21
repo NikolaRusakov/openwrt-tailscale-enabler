@@ -1,0 +1,5 @@
+# tailscale (openwrt-tailscale-enabler/merlin): a firewall reload drops tailscaled's ts-* chains; a restart puts them back.
+if [ -x /opt/etc/init.d/S06tailscaled ] && pidof tailscaled >/dev/null; then
+  logger -t tailscale "firewall-start $*: restarting tailscaled to restore its iptables chains"
+  ( sleep 5; /opt/etc/init.d/S06tailscaled restart ) >/dev/null 2>&1 &
+fi
